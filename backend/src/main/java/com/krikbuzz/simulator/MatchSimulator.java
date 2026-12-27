@@ -3,12 +3,14 @@ package com.krikbuzz.simulator;
 import com.krikbuzz.entity.Ball;
 import com.krikbuzz.entity.Match;
 import com.krikbuzz.service.MatchService;
+import com.krikbuzz.service.PredictionService;
 import com.krikbuzz.websocket.MatchWebSocketHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 @Component
@@ -16,6 +18,7 @@ import java.util.Random;
 public class MatchSimulator {
 
     private final MatchService matchService;
+    private final PredictionService predictionService;
     private final MatchWebSocketHandler webSocketHandler;
     private final Random random = new Random();
 
@@ -34,7 +37,6 @@ public class MatchSimulator {
     public Ball simulateNextBall(String matchId) {
         Match match = matchService.getMatch(matchId);
 
-        // Loop forever: reset when innings completes (20 overs or 10 wickets)
         if (match.getLegalBalls() >= 120 || match.getWickets() >= 10) {
             matchService.resetMatch(matchId);
             match = matchService.getMatch(matchId);
@@ -52,13 +54,11 @@ public class MatchSimulator {
         String summary;
 
         if (roll < 5) {
-            // Wide ball
             runs = 1;
             legal = false;
             extraType = "WD";
             summary = bowler + " bowls a wide down the leg side, 1 extra run.";
         } else if (roll < 11) {
-            // Wicket
             wicket = true;
             wicketType = random.nextBoolean() ? "CAUGHT" : "BOWLED";
             summary = "OUT! " + batter + " is " + wicketType.toLowerCase() + " by " + bowler + "!";
@@ -84,6 +84,16 @@ public class MatchSimulator {
         );
 
         webSocketHandler.broadcastToMatch(matchId, ball);
+
+        // Score predictions when the 6th legal ball of an over is completed
+        if (ball.isLegal() && ball.getBallInOver() == 6) {
+            predictionService.scoreCompletedOver(matchId, ball.getInnings(), ball.getOverNumber());
+            webSocketHandler.broadcastToMatch(matchId, Map.of(
+                    "type", "leaderboard",
+                    "leaderboard", predictionService.getLeaderboard(matchId)
+            ));
+        }
+
         return ball;
     }
 }
