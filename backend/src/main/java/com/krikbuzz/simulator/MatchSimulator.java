@@ -2,6 +2,7 @@ package com.krikbuzz.simulator;
 
 import com.krikbuzz.entity.Ball;
 import com.krikbuzz.entity.Match;
+import com.krikbuzz.service.AiService;
 import com.krikbuzz.service.MatchService;
 import com.krikbuzz.service.PredictionService;
 import com.krikbuzz.websocket.MatchWebSocketHandler;
@@ -21,7 +22,7 @@ public class MatchSimulator {
     private final PredictionService predictionService;
     private final MatchWebSocketHandler webSocketHandler;
     private final Random random = new Random();
-
+    private final AiService aiService;
     private static final List<String> BATTERS = List.of(
             "R. Sharma", "V. Kohli", "S. Yadav", "H. Pandya", "R. Pant", "R. Jadeja"
     );
@@ -41,7 +42,7 @@ public class MatchSimulator {
             matchService.resetMatch(matchId);
             match = matchService.getMatch(matchId);
         }
-
+        
         String batter = BATTERS.get(Math.min(match.getWickets(), BATTERS.size() - 1));
         String bowler = BOWLERS.get((match.getLegalBalls() / 6) % BOWLERS.size());
 
@@ -78,14 +79,12 @@ public class MatchSimulator {
             runs = 6;
             summary = "SIX! Massive hit over long-on by " + batter + " off " + bowler + "!";
         }
-
         Ball ball = matchService.recordDelivery(
                 matchId, batter, bowler, runs, wicket, wicketType, legal, extraType, summary
         );
 
         webSocketHandler.broadcastToMatch(matchId, ball);
-
-        // Score predictions when the 6th legal ball of an over is completed
+        aiService.generateBallCommentaryAsync(ball);
         if (ball.isLegal() && ball.getBallInOver() == 6) {
             predictionService.scoreCompletedOver(matchId, ball.getInnings(), ball.getOverNumber());
             webSocketHandler.broadcastToMatch(matchId, Map.of(
