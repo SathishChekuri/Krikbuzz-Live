@@ -3,6 +3,7 @@ package com.krikbuzz.controller;
 import com.krikbuzz.entity.Ball;
 import com.krikbuzz.entity.Match;
 import com.krikbuzz.service.MatchService;
+import com.krikbuzz.simulator.MatchSimulator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,6 +16,7 @@ import java.util.Map;
 public class MatchController {
 
     private final MatchService matchService;
+    private final MatchSimulator matchSimulator;
 
     @GetMapping
     public List<Match> listMatches() {
@@ -31,5 +33,10 @@ public class MatchController {
             @PathVariable String id,
             @RequestParam(defaultValue = "0") int since) {
         return Map.of("balls", matchService.getBallsSince(id, since));
+    }
+
+    @PostMapping("/{id}/simulate")
+    public Ball simulateBall(@PathVariable String id) {
+        return matchSimulator.simulateNextBall(id);
     }
 }
