@@ -12,7 +12,10 @@ export function useMatchSocket(matchId, { onBall, onCommentary, onChat, onLeader
 
     function connect() {
       if (!isMounted) return;
-      const wsUrl = `ws://localhost:8080/ws?matchId=${encodeURIComponent(matchId)}&since=${lastSeqRef.current}`;
+      const BASE_HOST = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+      const WS_HOST = BASE_HOST.replace(/^http/, 'ws');
+      const wsUrl = `${WS_HOST}/ws?matchId=${encodeURIComponent(matchId)}&since=${lastSeqRef.current}`;
+
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
